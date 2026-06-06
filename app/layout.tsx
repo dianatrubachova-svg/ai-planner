@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
+import BottomNav from '@/components/BottomNav'
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'] })
 
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="uk">
       <body className={`${inter.className} bg-white text-gray-900`}>
         {children}
+        <BottomNav />
       </body>
     </html>
   )
