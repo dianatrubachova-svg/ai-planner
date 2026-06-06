@@ -11,9 +11,16 @@ export async function PATCH(
 
   const { id } = await params
   const body = await request.json()
+  const updateData: Record<string, unknown> = {}
+  const allowed = ['title', 'type', 'estimated_minutes', 'energy_level', 'priority', 'deadline',
+    'status', 'scheduled_for', 'calendar_event_id', 'actual_minutes', 'time_feedback',
+    'linked_task_ids', 'entities']
+  for (const key of allowed) {
+    if (key in body) updateData[key] = body[key]
+  }
   const { data, error } = await supabase
     .from('tasks')
-    .update(body)
+    .update(updateData)
     .eq('id', id)
     .eq('user_id', user.id)
     .select()

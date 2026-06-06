@@ -58,5 +58,9 @@ call=${calibration.call.toFixed(2)}, focus=${calibration.focus.toFixed(2)}, oper
   })
 
   const raw = response.content[0].type === 'text' ? response.content[0].text : '[]'
-  return JSON.parse(raw) as ParsedTask[]
+  try {
+    return JSON.parse(raw) as ParsedTask[]
+  } catch {
+    return []
+  }
 }

@@ -12,9 +12,13 @@ export async function POST(request: Request) {
   if (!text?.trim()) return NextResponse.json({ tasks: [] })
 
   const calibration = await getCalibration(supabase, user.id)
-  const tasks = await parseBrainDump(text, calibration)
-
-  await supabase.from('brain_dumps').insert({ user_id: user.id, raw_text: text })
-
+  let tasks
+  try {
+    tasks = await parseBrainDump(text, calibration)
+  } catch {
+    return NextResponse.json({ error: 'Failed to parse tasks' }, { status: 502 })
+  }
+  const { error: insertError } = await supabase.from('brain_dumps').insert({ user_id: user.id, raw_text: text })
+  if (insertError) console.error('brain_dumps insert failed:', insertError.message)
   return NextResponse.json({ tasks })
 }

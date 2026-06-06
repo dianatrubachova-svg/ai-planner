@@ -30,9 +30,19 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await request.json()
+  const allowed = {
+    title: body.title,
+    type: body.type,
+    estimated_minutes: body.estimated_minutes,
+    energy_level: body.energy_level,
+    priority: body.priority,
+    deadline: body.deadline ?? null,
+    entities: body.entities ?? [],
+    linked_task_ids: body.linked_task_ids ?? [],
+  }
   const { data, error } = await supabase
     .from('tasks')
-    .insert({ ...body, user_id: user.id })
+    .insert({ ...allowed, user_id: user.id })
     .select()
     .single()
 

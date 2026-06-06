@@ -15,6 +15,7 @@ export async function getCalibration(
 
   const sums: Record<string, { ratio: number; count: number }> = {}
   for (const row of data) {
+    if (!row.estimated_minutes || row.estimated_minutes <= 0) continue
     if (!sums[row.task_type]) sums[row.task_type] = { ratio: 0, count: 0 }
     sums[row.task_type].ratio += row.actual_minutes / row.estimated_minutes
     sums[row.task_type].count += 1
