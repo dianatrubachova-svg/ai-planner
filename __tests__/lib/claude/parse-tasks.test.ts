@@ -2,8 +2,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { parseBrainDump } from '@/lib/claude/parse-tasks'
 
 vi.mock('@anthropic-ai/sdk', () => ({
-  default: vi.fn().mockImplementation(() => ({
-    messages: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  default: vi.fn().mockImplementation(function (this: any) {
+    this.messages = {
       create: vi.fn().mockResolvedValue({
         content: [{
           type: 'text',
@@ -20,7 +21,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
         }]
       })
     }
-  }))
+  })
 }))
 
 describe('parseBrainDump', () => {

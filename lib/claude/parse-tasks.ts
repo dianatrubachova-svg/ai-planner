@@ -1,8 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { CalibrationByType } from '@/lib/supabase/types'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const client: Anthropic = (Anthropic as any)({ apiKey: process.env.ANTHROPIC_API_KEY })
+let _client: Anthropic | undefined
+function getClient(): Anthropic {
+  if (!_client) _client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+  return _client
+}
 
 export interface ParsedTask {
   title: string
@@ -47,7 +50,7 @@ export async function parseBrainDump(
   const calibrationNote = `Calibration coefficients (multiply base estimates by these):
 call=${calibration.call.toFixed(2)}, focus=${calibration.focus.toFixed(2)}, operational=${calibration.operational.toFixed(2)}, quick=${calibration.quick.toFixed(2)}`
 
-  const response = await client.messages.create({
+  const response = await getClient().messages.create({
     model: 'claude-sonnet-4-6',
     max_tokens: 2000,
     system: SYSTEM_PROMPT,
