@@ -1,24 +1,45 @@
-import { createClient } from '@/lib/supabase/server'
-import { parseBrainDump } from '@/lib/claude/parse-tasks'
-import { getCalibration } from '@/lib/google-calendar/client'
+import Anthropic from '@anthropic-ai/sdk'
 import { NextResponse } from 'next/server'
 
-export async function POST(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+const SYSTEM_PROMPT = `You are a task parser. Extract structured tasks from unstructured text (Ukrainian, Russian, or English).
 
+Return a JSON array of tasks. Each task must have:
+- title: string (clear, actionable, in the same language as input)
+- type: "call" | "focus" | "operational" | "quick"
+  call = phone/video calls, meetings
+  focus = deep work requiring concentration
+  operational = admin, logistics, booking, emails
+  quick = under 10 minutes, simple action
+- estimated_minutes: integer
+- energy_level: "high" | "medium" | "low"
+- priority: "must" | "nice"
+- deadline: ISO date "YYYY-MM-DD" or null
+- entities: string[] (people and project names)
+
+Return ONLY a valid JSON array. No markdown, no explanation.`
+
+export async function POST(request: Request) {
   const { text } = await request.json()
   if (!text?.trim()) return NextResponse.json({ tasks: [] })
 
-  const calibration = await getCalibration(supabase, user.id)
-  let tasks
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+
   try {
-    tasks = await parseBrainDump(text, calibration)
+    const response = await client.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 2000,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: text }],
+    })
+
+    const raw = response.content[0].type === 'text' ? response.content[0].text : '[]'
+    try {
+      const tasks = JSON.parse(raw)
+      return NextResponse.json({ tasks })
+    } catch {
+      return NextResponse.json({ tasks: [] })
+    }
   } catch {
     return NextResponse.json({ error: 'Failed to parse tasks' }, { status: 502 })
   }
-  const { error: insertError } = await supabase.from('brain_dumps').insert({ user_id: user.id, raw_text: text })
-  if (insertError) console.error('brain_dumps insert failed:', insertError.message)
-  return NextResponse.json({ tasks })
 }

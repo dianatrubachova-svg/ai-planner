@@ -17,35 +17,22 @@ export default function CapturePage() {
     setIsLoading(true)
 
     try {
-      const parseRes = await fetch('/api/parse', {
+      const res = await fetch('/api/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text }),
       })
-      const { tasks } = await parseRes.json()
+      const { tasks, error } = await res.json()
+      if (error) throw new Error(error)
 
-      await Promise.all(
-        tasks.map((task: any) =>
-          fetch('/api/tasks', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              title: task.title,
-              type: task.type,
-              estimated_minutes: task.estimated_minutes,
-              energy_level: task.energy_level,
-              priority: task.priority,
-              deadline: task.deadline,
-              entities: task.entities,
-              linked_task_ids: [],
-            }),
-          })
-        )
-      )
+      const existing = JSON.parse(localStorage.getItem('inbox') ?? '[]')
+      const newTasks = tasks.map((t: any) => ({ ...t, id: crypto.randomUUID(), status: 'inbox', created_at: new Date().toISOString() }))
+      localStorage.setItem('inbox', JSON.stringify([...existing, ...newTasks]))
 
       router.push('/inbox')
     } catch (err) {
-      console.error('Failed to submit tasks:', err)
+      console.error(err)
+      alert('Помилка. Перевір API ключ.')
     } finally {
       setIsLoading(false)
     }
