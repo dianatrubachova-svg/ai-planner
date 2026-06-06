@@ -27,9 +27,9 @@ CREATE TABLE tasks (
 CREATE TABLE time_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  task_type TEXT NOT NULL,
-  estimated_minutes INTEGER NOT NULL,
-  actual_minutes INTEGER NOT NULL,
+  task_type TEXT NOT NULL CHECK (task_type IN ('call','focus','operational','quick')),
+  estimated_minutes INTEGER NOT NULL CHECK (estimated_minutes > 0),
+  actual_minutes INTEGER NOT NULL CHECK (actual_minutes > 0),
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
