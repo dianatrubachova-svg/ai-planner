@@ -62,7 +62,17 @@ export default function TodayPage() {
     setCarryOver(prev => prev.filter(t => t.id !== id))
   }
 
-  if (isLoading) return <main className="p-6"><p className="text-gray-400">Будую план…</p></main>
+  if (isLoading) return (
+    <main className="flex flex-col min-h-screen p-6 pb-24">
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold">Сьогодні</h1>
+      </div>
+      <div className="flex flex-col items-center justify-center flex-1 gap-3 text-gray-400">
+        <span className="w-8 h-8 border-2 border-gray-200 border-t-black rounded-full animate-spin" />
+        <p className="text-sm">Будую план дня…</p>
+      </div>
+    </main>
+  )
 
   const done = tasks.filter(t => t.status === 'done')
   const pending = tasks.filter(t => t.status !== 'done')
@@ -70,8 +80,10 @@ export default function TodayPage() {
   return (
     <main className="flex flex-col min-h-screen p-6 pb-24">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">Сьогодні</h1>
-        <span className="text-gray-400 text-sm">{done.length}/{tasks.length} ✓</span>
+        <h1 className="text-2xl font-bold">Сьогодні</h1>
+        {tasks.length > 0 && (
+          <span className="text-gray-400 text-sm">{done.length}/{tasks.length} ✓</span>
+        )}
       </div>
 
       {tasks.length === 0 && carryOver.length === 0 && (
