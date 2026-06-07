@@ -1,5 +1,8 @@
+import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 
-export default function RootPage() {
-  redirect('/capture')
+export default async function RootPage() {
+  const session = await auth()
+  if (session) redirect('/capture')
+  redirect('/auth/login')
 }

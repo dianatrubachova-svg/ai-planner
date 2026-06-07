@@ -1,45 +1,32 @@
-import Anthropic from '@anthropic-ai/sdk'
+import { requireSession } from '@/lib/auth/session'
+import { parseBrainDump } from '@/lib/claude/parse-tasks'
+import { getCalibration } from '@/lib/google-calendar/client'
+import { sql } from '@/lib/db/client'
+import { ensureTables } from '@/lib/db/migrate'
 import { NextResponse } from 'next/server'
 
-const SYSTEM_PROMPT = `You are a task parser. Extract structured tasks from unstructured text (Ukrainian, Russian, or English).
-
-Return a JSON array of tasks. Each task must have:
-- title: string (clear, actionable, in the same language as input)
-- type: "call" | "focus" | "operational" | "quick"
-  call = phone/video calls, meetings
-  focus = deep work requiring concentration
-  operational = admin, logistics, booking, emails
-  quick = under 10 minutes, simple action
-- estimated_minutes: integer
-- energy_level: "high" | "medium" | "low"
-- priority: "must" | "nice"
-- deadline: ISO date "YYYY-MM-DD" or null
-- entities: string[] (people and project names)
-
-Return ONLY a valid JSON array. No markdown, no explanation.`
-
 export async function POST(request: Request) {
+  const { session, error } = await requireSession()
+  if (error) return error
+
   const { text } = await request.json()
   if (!text?.trim()) return NextResponse.json({ tasks: [] })
 
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+  await ensureTables()
 
+  const calibration = await getCalibration(session!.user.id)
+  let tasks
   try {
-    const response = await client.messages.create({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 2000,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: text }],
-    })
-
-    const raw = response.content[0].type === 'text' ? response.content[0].text : '[]'
-    try {
-      const tasks = JSON.parse(raw)
-      return NextResponse.json({ tasks })
-    } catch {
-      return NextResponse.json({ tasks: [] })
-    }
+    tasks = await parseBrainDump(text, calibration)
   } catch {
     return NextResponse.json({ error: 'Failed to parse tasks' }, { status: 502 })
   }
+
+  try {
+    await sql`INSERT INTO brain_dumps (user_id, raw_text) VALUES (${session!.user.id}, ${text})`
+  } catch (e) {
+    console.error('brain_dumps insert failed:', e)
+  }
+
+  return NextResponse.json({ tasks })
 }

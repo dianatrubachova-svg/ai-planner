@@ -1,51 +1,54 @@
-import { createClient } from '@/lib/supabase/server'
+import { requireSession } from '@/lib/auth/session'
+import { sql } from '@/lib/db/client'
+import { ensureTables } from '@/lib/db/migrate'
 import { NextResponse } from 'next/server'
 
 export async function GET(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { session, error } = await requireSession()
+  if (error) return error
+
+  await ensureTables()
 
   const { searchParams } = new URL(request.url)
   const status = searchParams.get('status')
   const date = searchParams.get('date')
 
-  let query = supabase
-    .from('tasks')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
+  let rows
+  if (status && date) {
+    const result = await sql`SELECT * FROM tasks WHERE user_id = ${session!.user.id} AND status = ${status} AND scheduled_for = ${date}::date ORDER BY created_at DESC`
+    rows = result.rows
+  } else if (status) {
+    const result = await sql`SELECT * FROM tasks WHERE user_id = ${session!.user.id} AND status = ${status} ORDER BY created_at DESC`
+    rows = result.rows
+  } else {
+    const result = await sql`SELECT * FROM tasks WHERE user_id = ${session!.user.id} ORDER BY created_at DESC`
+    rows = result.rows
+  }
 
-  if (status) query = query.eq('status', status)
-  if (date) query = query.eq('scheduled_for', date)
-
-  const { data, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ tasks: data })
+  return NextResponse.json({ tasks: rows })
 }
 
 export async function POST(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { session, error } = await requireSession()
+  if (error) return error
+
+  await ensureTables()
 
   const body = await request.json()
-  const allowed = {
-    title: body.title,
-    type: body.type,
-    estimated_minutes: body.estimated_minutes,
-    energy_level: body.energy_level,
-    priority: body.priority,
-    deadline: body.deadline ?? null,
-    entities: body.entities ?? [],
-    linked_task_ids: body.linked_task_ids ?? [],
-  }
-  const { data, error } = await supabase
-    .from('tasks')
-    .insert({ ...allowed, user_id: user.id })
-    .select()
-    .single()
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ task: data }, { status: 201 })
+  const { rows } = await sql`
+    INSERT INTO tasks (user_id, title, type, estimated_minutes, energy_level, priority, deadline, entities, linked_task_ids)
+    VALUES (
+      ${session!.user.id},
+      ${body.title},
+      ${body.type},
+      ${body.estimated_minutes},
+      ${body.energy_level},
+      ${body.priority},
+      ${body.deadline ?? null},
+      ${body.entities ?? []},
+      ${body.linked_task_ids ?? []}
+    )
+    RETURNING *
+  `
+  return NextResponse.json({ task: rows[0] }, { status: 201 })
 }
